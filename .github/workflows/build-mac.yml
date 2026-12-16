@@ -6,7 +6,7 @@ on:
 
 jobs:
   mac:
-    runs-on: macos-15   # Apple Silicon; the Intel queue often fails to start ("not acquired"). The build is universal anyway.
+    runs-on: macos-14   # GitHub had capacity problems with macos-15 and macos-15-intel on 2026-12-16 ("not acquired"). The build is universal.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
