@@ -1,0 +1,42 @@
+name: Build Mac app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  mac:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the build number is the commit count
+
+      - name: Build (universal)
+        run: ./build.sh "1.0.$(git rev-list --count HEAD)"
+
+      - name: Self-test (folder bridge, file checks)
+        run: |
+          T=$(mktemp -d); mkdir -p "$T/f/Drums" "$T/f/.hidden" "$T/out"
+          printf 'RIFF....WAVEfmt test' > "$T/f/Drums/a.wav"; echo x > "$T/f/notes.txt"; cp "$T/f/Drums/a.wav" "$T/f/.hidden/h.wav"
+          echo secret > "$T/out/secret.wav"; ln -s "$T/out" "$T/f/link-out"; echo y > "$T/outside.wav"
+          build/Shitbox.app/Contents/MacOS/Shitbox --selftest "$T/f" | tee selftest.txt
+          grep -q '"files":\["Drums/a.wav"\]' selftest.txt
+          grep -q "\"hash\":\"$(shasum -a 256 "$T/f/Drums/a.wav" | cut -d' ' -f1)\"" selftest.txt
+          grep -q '"readSize":20' selftest.txt
+          grep -q '"escape":"blocked"' selftest.txt && grep -q '"absolute":"blocked"' selftest.txt
+          grep -q 'resolve-inside true resolve-link-out true' selftest.txt
+          grep -q 'place Kick one.wav reuse true' selftest.txt
+          ls "$T/f/Shitbox"
+
+      - name: Package
+        run: |
+          cp LICENSE build/
+          (cd build && tar -czf ../dist/Shitbox-mac.tar.gz Shitbox.app LICENSE)
+          echo "1.0.$(git rev-list --count HEAD)" > dist/version.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Shitbox-mac
+          path: dist/
